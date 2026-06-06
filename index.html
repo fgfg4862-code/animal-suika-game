@@ -112,6 +112,26 @@
     }
     .hint { font-size: 12px; color: #b09060; margin-bottom: 6px; }
 
+    /* 음악 버튼 */
+    #music-btn {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1.5px solid #c8a86a;
+      background: #fff9ee;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+      z-index: 100;
+    }
+    #music-btn:hover { background: #fdefc8; }
+
     /* 이미지 안내 */
     #img-notice {
       width: 320px;
@@ -128,6 +148,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet" />
 </head>
 <body>
+<audio id="bgm" src="Puzzle_Parade.mp3" loop preload="auto"></audio>
+<button id="music-btn" title="음악 켜기/끄기">🎵</button>
+
 <div id="gw">
   <h1>🐘 동물 합치기 게임</h1>
   <p class="hint">같은 동물끼리 합치면 더 큰 동물이 돼요!</p>
@@ -395,6 +418,37 @@ cw.addEventListener('touchend', e => {
   drop(e.changedTouches[0].clientX - cw.getBoundingClientRect().left);
 });
 rb.addEventListener('click', start);
+
+// 배경음악
+const bgm = document.getElementById('bgm');
+const musicBtn = document.getElementById('music-btn');
+let musicOn = false;
+bgm.volume = 0.45;
+
+function tryPlayMusic() {
+  if (!musicOn) return;
+  bgm.play().catch(() => {});
+}
+
+musicBtn.addEventListener('click', () => {
+  musicOn = !musicOn;
+  musicBtn.textContent = musicOn ? '🔊' : '🔇';
+  if (musicOn) {
+    bgm.play().catch(() => {});
+  } else {
+    bgm.pause();
+  }
+});
+
+// 첫 클릭/터치 시 자동 재생 시도
+function onFirstInteraction() {
+  if (!musicOn) { musicOn = true; musicBtn.textContent = '🔊'; }
+  bgm.play().catch(() => { musicOn = false; musicBtn.textContent = '🔇'; });
+  document.removeEventListener('click', onFirstInteraction);
+  document.removeEventListener('touchend', onFirstInteraction);
+}
+document.addEventListener('click', onFirstInteraction);
+document.addEventListener('touchend', onFirstInteraction);
 
 start();
 requestAnimationFrame(loop);
