@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>동물 합치기 게임 🐘</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      background: #fdf6e8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Noto Sans KR', sans-serif;
+    }
+    #gw {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 0;
+      user-select: none;
+    }
+    #top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 320px;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .panel {
+      background: #fff9ee;
+      border: 1px solid #e8d9b8;
+      border-radius: 10px;
+      padding: 6px 18px;
+      text-align: center;
+      flex: 1;
+    }
+    .panel-label { font-size: 11px; color: #a08050; }
+    .panel-val { font-size: 22px; font-weight: 700; color: #5a3a10; }
+    #next-box { padding: 6px 10px; }
+    #next-canvas { display: block; margin: 2px auto 0; }
+    #cw {
+      position: relative;
+      width: 320px;
+      height: 480px;
+      border: 2.5px solid #c8a86a;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #fffbf2;
+      cursor: crosshair;
+      box-shadow: 0 4px 24px rgba(160,100,30,0.10);
+    }
+    #gc { display: block; }
+    #gl {
+      position: absolute;
+      top: 0;
+      width: 1px;
+      height: 100%;
+      background: rgba(160,120,60,0.2);
+      pointer-events: none;
+    }
+    #ov {
+      position: absolute;
+      inset: 0;
+      background: rgba(255,251,242,0.95);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      border-radius: 14px;
+    }
+    #ov h3 { font-size: 26px; font-weight: 700; color: #5a3a10; }
+    #ov p { font-size: 15px; color: #a08050; }
+    #rb {
+      margin-top: 8px;
+      padding: 10px 32px;
+      border: 1.5px solid #c8a86a;
+      border-radius: 10px;
+      background: #fff9ee;
+      font-size: 15px;
+      font-weight: 600;
+      color: #5a3a10;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    #rb:hover { background: #fdefc8; }
+    #legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      width: 320px;
+      margin-top: 10px;
+      justify-content: center;
+    }
+    .li {
+      font-size: 11px;
+      color: #a08050;
+      background: #fff9ee;
+      border: 1px solid #e8d9b8;
+      border-radius: 5px;
+      padding: 2px 8px;
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 700;
+      color: #5a3a10;
+      margin-bottom: 10px;
+      letter-spacing: -0.5px;
+    }
+    .hint { font-size: 12px; color: #b09060; margin-bottom: 6px; }
+
+    /* 이미지 안내 */
+    #img-notice {
+      width: 320px;
+      background: #fff3cd;
+      border: 1px solid #ffc107;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: #856404;
+      margin-bottom: 8px;
+      display: none;
+    }
+  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+<div id="gw">
+  <h1>🐘 동물 합치기 게임</h1>
+  <p class="hint">같은 동물끼리 합치면 더 큰 동물이 돼요!</p>
+
+  <div id="img-notice">
+    ⚠️ <strong>animals.png</strong> 파일을 같은 폴더에 넣어주세요.
+    없으면 이모지로 표시됩니다.
+  </div>
+
+  <div id="top">
+    <div class="panel"><div class="panel-label">점수</div><div class="panel-val" id="sv">0</div></div>
+    <div class="panel" id="next-box"><div class="panel-label">다음</div><canvas id="next-canvas" width="52" height="52"></canvas></div>
+    <div class="panel"><div class="panel-label">최고</div><div class="panel-val" id="hv">0</div></div>
+  </div>
+
+  <div id="cw">
+    <canvas id="gc" width="320" height="480"></canvas>
+    <div id="gl"></div>
+    <div id="ov">
+      <h3>🐘 게임 오버</h3>
+      <p id="fs"></p>
+      <button id="rb">다시 시작</button>
+    </div>
+  </div>
+
+  <div id="legend"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+<script>
+const ANIMALS = [
+  { name:"쥐",       r:13,  emoji:"🐭" },
+  { name:"햄스터",   r:19,  emoji:"🐹" },
+  { name:"다람쥐",   r:26,  emoji:"🐿️" },
+  { name:"토끼",     r:33,  emoji:"🐰" },
+  { name:"고양이",   r:41,  emoji:"🐱" },
+  { name:"강아지",   r:50,  emoji:"🐶" },
+  { name:"양",       r:58,  emoji:"🐑" },
+  { name:"돼지",     r:67,  emoji:"🐷" },
+  { name:"소",       r:77,  emoji:"🐮" },
+  { name:"말",       r:89,  emoji:"🐴" },
+  { name:"코끼리",   r:103, emoji:"🐘" },
+];
+
+// animals.png 스프라이트 크롭 (x비율, width비율)
+const CROPS = [
+  {x:0.015,w:0.055}, {x:0.065,w:0.075}, {x:0.135,w:0.075}, {x:0.205,w:0.070},
+  {x:0.270,w:0.075}, {x:0.338,w:0.082}, {x:0.415,w:0.088}, {x:0.500,w:0.082},
+  {x:0.578,w:0.108}, {x:0.680,w:0.125}, {x:0.800,w:0.190},
+];
+
+const sheet = new Image();
+let sheetLoaded = false;
+sheet.onload = () => { sheetLoaded = true; };
+sheet.onerror = () => {
+  sheetLoaded = false;
+  document.getElementById('img-notice').style.display = 'block';
+};
+sheet.src = "animals.png"; // 같은 폴더에 animals.png 파일 배치
+
+const W = 320, H = 480;
+const gc = document.getElementById('gc');
+const ctx = gc.getContext('2d');
+const nc = document.getElementById('next-canvas');
+const nctx = nc.getContext('2d');
+const gl = document.getElementById('gl');
+const sv = document.getElementById('sv');
+const hv = document.getElementById('hv');
+const ov = document.getElementById('ov');
+const fs = document.getElementById('fs');
+const rb = document.getElementById('rb');
+const cw = document.getElementById('cw');
+
+// 레전드
+const leg = document.getElementById('legend');
+ANIMALS.forEach(a => {
+  const el = document.createElement('div');
+  el.className = 'li';
+  el.textContent = a.emoji + ' ' + a.name;
+  leg.appendChild(el);
+});
+
+let engine, world, bodies = [], score = 0, hiScore = 0;
+let cur = 0, nxt = 0, canDrop = true, gameOver = false;
+let mouseX = W / 2, mergeQ = [], pops = [];
+
+function randA() { return Math.floor(Math.random() * 5); }
+
+function initPhysics() {
+  engine = Matter.Engine.create({ gravity: { y: 2 } });
+  world = engine.world;
+  bodies = [];
+  const wo = { isStatic: true, friction: 0.4, restitution: 0.2 };
+  Matter.World.add(world, [
+    Matter.Bodies.rectangle(W/2, H+25, W, 50, wo),
+    Matter.Bodies.rectangle(-25, H/2, 50, H, wo),
+    Matter.Bodies.rectangle(W+25, H/2, 50, H, wo),
+  ]);
+  Matter.Events.on(engine, 'collisionStart', e => {
+    e.pairs.forEach(p => {
+      const a = p.bodyA, b = p.bodyB;
+      if (a.ai === undefined || b.ai === undefined) return;
+      if (a.ai === b.ai && a.ai < ANIMALS.length - 1 && !a.mg && !b.mg) {
+        a.mg = true; b.mg = true;
+        mergeQ.push({ a, b, idx: a.ai });
+      }
+    });
+  });
+}
+
+function addAnimal(x, y, idx, isNew) {
+  const body = Matter.Bodies.circle(x, y, ANIMALS[idx].r, {
+    restitution: 0.3, friction: 0.5, frictionAir: 0.01, density: 0.002,
+  });
+  body.ai = idx; body.isNew = isNew;
+  Matter.World.add(world, body);
+  bodies.push(body);
+  return body;
+}
+
+function removeAnimal(body) {
+  Matter.World.remove(world, body);
+  const i = bodies.indexOf(body);
+  if (i !== -1) bodies.splice(i, 1);
+}
+
+function processMerges() {
+  mergeQ.forEach(({ a, b, idx }) => {
+    if (!bodies.includes(a) || !bodies.includes(b)) return;
+    const mx = (a.position.x + b.position.x) / 2;
+    const my = (a.position.y + b.position.y) / 2;
+    removeAnimal(a); removeAnimal(b);
+    const ni = idx + 1;
+    addAnimal(mx, my, ni, false);
+    score += (ni + 1) * ni;
+    sv.textContent = score;
+    if (score > hiScore) { hiScore = score; hv.textContent = hiScore; }
+    pops.push({ x: mx, y: my, r: 0, alpha: 1 });
+  });
+  mergeQ = [];
+}
+
+function drawAnimal(c, x, y, r, idx, alpha, angle) {
+  c.save();
+  c.translate(x, y);
+  if (angle) c.rotate(angle);
+  c.globalAlpha = alpha || 1;
+  c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2);
+  c.fillStyle = '#fff8ee'; c.fill();
+  c.save(); c.clip();
+  if (sheetLoaded) {
+    const crop = CROPS[idx];
+    const sw = sheet.naturalWidth, sh = sheet.naturalHeight;
+    const sx = crop.x * sw, syw = crop.w * sw;
+    const size = r * 2.0;
+    try { c.drawImage(sheet, sx, 0, syw, sh, -size/2, -size/2, size, size); } catch(e) {}
+  } else {
+    c.font = `${Math.max(10, r * 1.1)}px serif`;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#333'; c.fillText(ANIMALS[idx].emoji, 0, 0);
+  }
+  c.restore();
+  c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2);
+  c.strokeStyle = 'rgba(80,50,20,0.2)'; c.lineWidth = 1.2; c.stroke();
+  c.restore();
+}
+
+function drawNext() {
+  nctx.clearRect(0, 0, 52, 52);
+  drawAnimal(nctx, 26, 26, 20, nxt, 1, 0);
+}
+
+function drawAll() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(220,80,80,0.15)';
+  ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, 62); ctx.lineTo(W, 62); ctx.stroke();
+  ctx.restore();
+  for (let i = pops.length - 1; i >= 0; i--) {
+    const p = pops[i];
+    ctx.save(); ctx.globalAlpha = p.alpha * 0.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.strokeStyle = '#ffaa44'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.restore();
+    p.r += 5; p.alpha -= 0.08;
+    if (p.alpha <= 0) pops.splice(i, 1);
+  }
+  bodies.forEach(b => drawAnimal(ctx, b.position.x, b.position.y, ANIMALS[b.ai].r, b.ai, 1, b.angle));
+}
+
+function drawPreview() {
+  if (!canDrop || gameOver) return;
+  const r = ANIMALS[cur].r;
+  const x = Math.max(r + 5, Math.min(W - r - 5, mouseX));
+  drawAnimal(ctx, x, 42, r, cur, 0.5, 0);
+}
+
+function drop(x) {
+  if (!canDrop || gameOver) return;
+  canDrop = false;
+  const r = ANIMALS[cur].r;
+  const cx = Math.max(r + 5, Math.min(W - r - 5, x));
+  const b = addAnimal(cx, 42, cur, true);
+  setTimeout(() => { b.isNew = false; checkOver(); }, 1500);
+  cur = nxt; nxt = randA();
+  drawNext();
+  setTimeout(() => { canDrop = true; }, 650);
+}
+
+function checkOver() {
+  for (const b of bodies) {
+    if (b.isNew) continue;
+    if (b.position.y - ANIMALS[b.ai].r < 62) {
+      bodies.forEach(x => x.isNew = false);
+      setTimeout(() => {
+        for (const b2 of bodies) {
+          if (b2.position.y - ANIMALS[b2.ai].r < 62) { triggerOver(); return; }
+        }
+      }, 900);
+      return;
+    }
+  }
+}
+
+function triggerOver() {
+  gameOver = true;
+  ov.style.display = 'flex';
+  fs.textContent = `최종 점수: ${score}`;
+}
+
+let last = 0;
+function loop(ts) {
+  const dt = Math.min(ts - last, 32); last = ts;
+  Matter.Engine.update(engine, dt);
+  processMerges(); drawAll(); drawPreview();
+  requestAnimationFrame(loop);
+}
+
+function start() {
+  score = 0; sv.textContent = '0';
+  gameOver = false; canDrop = true;
+  mergeQ = []; pops.length = 0;
+  ov.style.display = 'none';
+  cur = randA(); nxt = randA();
+  initPhysics(); drawNext();
+}
+
+cw.addEventListener('mousemove', e => {
+  const rect = cw.getBoundingClientRect();
+  mouseX = e.clientX - rect.left;
+  const r = ANIMALS[cur].r;
+  gl.style.left = Math.max(r+5, Math.min(W-r-5, mouseX)) + 'px';
+});
+cw.addEventListener('click', e => { drop(e.clientX - cw.getBoundingClientRect().left); });
+cw.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const rect = cw.getBoundingClientRect();
+  mouseX = e.touches[0].clientX - rect.left;
+  const r = ANIMALS[cur].r;
+  gl.style.left = Math.max(r+5, Math.min(W-r-5, mouseX)) + 'px';
+}, { passive: false });
+cw.addEventListener('touchend', e => {
+  e.preventDefault();
+  drop(e.changedTouches[0].clientX - cw.getBoundingClientRect().left);
+});
+rb.addEventListener('click', start);
+
+start();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
